@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>街タイプ診断 - 条件から探す</title>
+<title>どっち住みたい？街タイプ診断（条件＋2択バトル）</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <style>
@@ -93,21 +93,42 @@
     margin-top: 16px;
   }
 
-  .station-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 18px;
+  /* 2択バトル部分 */
+  .duel-box {
     margin-top: 16px;
+    text-align: center;
   }
 
-  .station-card {
+  .duel-title {
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+
+  .duel-cards {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .duel-card {
+    flex: 1 1 260px;
     background: #fafafa;
     border-radius: 12px;
     padding: 12px;
     box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
     display: flex;
     flex-direction: column;
     gap: 6px;
+    text-align: left;
+  }
+
+  .duel-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    background: #fff7e6;
   }
 
   .station-image {
@@ -122,9 +143,9 @@
 
   .station-image img {
     max-width: 100%;
-    border-radius: 6px;
     display: block;
     margin: 0 auto;
+    border-radius: 6px;
   }
 
   .station-name {
@@ -142,14 +163,19 @@
     color: #777;
   }
 
-  .badge-recommend {
-    display: inline-block;
-    font-size: 11px;
-    padding: 3px 6px;
-    border-radius: 999px;
-    background: #ff8c00;
-    color: #fff;
-    margin-left: 4px;
+  .progress {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #777;
+  }
+
+  /* 結果表示 */
+  .result-box {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #fff7e6;
+    font-size: 14px;
   }
 
   .badge-upgrade {
@@ -162,12 +188,9 @@
     margin-left: 4px;
   }
 
-  .result-box {
-    margin-top: 20px;
-    padding: 16px;
-    border-radius: 12px;
-    background: #fff7e6;
-    font-size: 14px;
+  .btn-restart {
+    margin-top: 16px;
+    display: inline-block;
   }
 
   .hint {
@@ -186,14 +209,15 @@
 <body>
 
 <div class="container">
-  <h1>街タイプ診断 - 条件から探す</h1>
+  <h1>どっち住みたい？街タイプ診断</h1>
   <p>
-    まずは「家賃・広さ・駅徒歩・設備」の希望を選んでください。<br>
-    その条件に近い駅の中から、おすすめの駅と「あと少し家賃を出した場合の候補駅」を提案します。
+    まずは「家賃・広さ・駅徒歩・設備」の条件を決めて、<br>
+    その中で <strong>どっちに住みたい？</strong> と感じる駅を2択で選んでいきます。<br>
+    最後に、おすすめ駅と「もうちょっと家賃を出した場合の候補駅」を提案します。
   </p>
 
-  <!-- 条件入力 -->
-  <div class="section">
+  <!-- Step1 条件入力 -->
+  <div class="section" id="step1">
     <h2>1. 条件を選ぶ</h2>
     <div class="form-row">
       <div class="form-group">
@@ -240,36 +264,49 @@
     </div>
 
     <div class="btn-center">
-      <button type="button" onclick="searchStations()">条件に合う駅を診断する</button>
+      <button type="button" onclick="startDuel()">条件で駅候補を絞って、2択バトルを始める</button>
     </div>
   </div>
 
-  <!-- 駅カード一覧 -->
-  <div class="section" id="stationSection" style="display:none;">
-    <h2>2. 条件に近い駅の比較</h2>
-    <p id="stationSummary" style="font-size:14px;"></p>
-    <div id="stationList" class="station-list"></div>
-    <div class="hint">
-      駅名標の画像は <code>img/駅ID.png</code> で読み込んでいます。<br>
-      例：<code>ogikubo.png</code>, <code>koenji.png</code> などを <code>img</code> フォルダに入れてください。
+  <!-- Step2 2択バトル -->
+  <div class="section" id="step2" style="display:none;">
+    <h2>2. どっちに住みたい？2択で選ぶ</h2>
+    <p style="font-size:14px;">
+      直感で「住みたい」と思う方の駅を選んでください。<br>
+      条件に合う駅の中で、勝ち残り方式でベストな1駅を決めます。
+    </p>
+    <div class="duel-box">
+      <div id="duelTitle" class="duel-title"></div>
+      <div class="duel-cards">
+        <div id="leftCard" class="duel-card" onclick="choose('left')">
+          <div class="station-image" id="leftImage"></div>
+          <div class="station-name" id="leftName"></div>
+          <div class="station-meta" id="leftMeta"></div>
+          <div class="station-tags" id="leftTags"></div>
+        </div>
+        <div id="rightCard" class="duel-card" onclick="choose('right')">
+          <div class="station-image" id="rightImage"></div>
+          <div class="station-name" id="rightName"></div>
+          <div class="station-meta" id="rightMeta"></div>
+          <div class="station-tags" id="rightTags"></div>
+        </div>
+      </div>
+      <div id="progress" class="progress"></div>
     </div>
   </div>
 
-  <!-- 結果 -->
-  <div class="section" id="resultSection" style="display:none;">
+  <!-- Step3 結果 -->
+  <div class="section" id="step3" style="display:none;">
     <h2>3. 診断結果</h2>
     <div id="resultBox" class="result-box"></div>
+    <div class="btn-center">
+      <button class="btn-restart" onclick="restart()">もう一度診断する</button>
+    </div>
   </div>
-
 </div>
 
 <script>
   // 駅データ（サンプル）
-  // avgRent: 1K想定の平均家賃（万円）
-  // size: 標準的な広さイメージ（畳）
-  // walk: 徒歩分数のイメージ
-  // equip: 代表的な設備
-  // type: 街の性格（カルチャー/バランス/のんびり/都会）
   const stations = [
     {
       id: "ogikubo",
@@ -390,164 +427,185 @@
     }
   ];
 
-  function searchStations() {
-    const rentMax = parseFloat(document.getElementById("rentMax").value);
+  let userRentMax = 0;
+  let candidateStations = [];
+  let champion = null;
+  let nextIndex = 0;
+
+  function startDuel() {
+    userRentMax = parseFloat(document.getElementById("rentMax").value);
     const minSize = parseFloat(document.getElementById("minSize").value);
     const maxWalk = parseInt(document.getElementById("maxWalk").value, 10);
 
     const equipElems = document.querySelectorAll(".equip:checked");
     const preferredEquip = Array.from(equipElems).map(e => e.value);
 
-    // 条件に合う駅をスコアリング
+    // 条件でスコアリング
     const matched = stations.map(st => {
       let score = 0;
       let hardNG = false;
 
-      // 家賃：上限より少し高くても「ギリ候補」に残す（+1）、ピッタリ以内なら＋2
-      if (st.avgRent <= rentMax) {
+      // 家賃：上限以内なら+2、上限+1万までなら+1、それ以上はNG
+      if (st.avgRent <= userRentMax) {
         score += 2;
-      } else if (st.avgRent <= rentMax + 1.0) {
-        score += 1; // ちょっと背伸び枠
+      } else if (st.avgRent <= userRentMax + 1.0) {
+        score += 1;
       } else {
-        hardNG = true; // 条件オーバー
+        hardNG = true;
       }
 
       // 広さ
-      if (st.size >= minSize) {
-        score += 1;
-      }
+      if (st.size >= minSize) score += 1;
 
       // 駅徒歩
       if (st.walk <= maxWalk) {
         score += 1;
       } else if (st.walk <= maxWalk + 2) {
-        score += 0.5; // 少し遠いが許容
+        score += 0.5;
       }
 
-      // 設備（あったら加点）
+      // 設備
       preferredEquip.forEach(eq => {
-        if (st.equip.includes(eq)) {
-          score += 1;
-        }
+        if (st.equip.includes(eq)) score += 1;
       });
 
       return { ...st, score, hardNG };
     }).filter(st => !st.hardNG && st.score > 0);
 
-    const stationSection = document.getElementById("stationSection");
-    const stationList = document.getElementById("stationList");
-    const stationSummary = document.getElementById("stationSummary");
-    const resultSection = document.getElementById("resultSection");
-    const resultBox = document.getElementById("resultBox");
-
-    stationList.innerHTML = "";
-    resultBox.innerHTML = "";
-    stationSection.style.display = "none";
-    resultSection.style.display = "none";
-
+    // 候補チェック
     if (matched.length === 0) {
       alert("条件に合う駅がほとんどありませんでした。\n家賃上限や駅徒歩の条件を少しゆるめてみてください。");
       return;
     }
+    if (matched.length === 1) {
+      // 1駅しか候補がない場合はそのまま結果へ
+      champion = matched[0];
+      candidateStations = matched;
+      showFinalResult();
+      return;
+    }
 
-    // スコア順にソート
+    // スコア順でソートして候補に
     matched.sort((a, b) => b.score - a.score);
+    candidateStations = matched;
+    champion = candidateStations[0];
+    nextIndex = 1;
 
-    // メインおすすめ
-    const best = matched[0];
+    document.getElementById("step1").style.display = "none";
+    document.getElementById("step2").style.display = "block";
+    document.getElementById("step3").style.display = "none";
 
-    // 「あと少し家賃を出したら」枠
-    // 家賃上限〜上限+1.5万円くらいの中で、タイプが近い駅を候補に
+    renderDuel();
+  }
+
+  function renderDuel() {
+    if (!champion || nextIndex >= candidateStations.length) {
+      showFinalResult();
+      return;
+    }
+
+    const challenger = candidateStations[nextIndex];
+
+    const totalBattles = candidateStations.length - 1;
+    const currentBattle = nextIndex; // 1〜totalBattles
+
+    document.getElementById("duelTitle").textContent =
+      "どっちに住みたい？";
+
+    setCard("left", champion);
+    setCard("right", challenger);
+
+    document.getElementById("progress").textContent =
+      "比較 " + currentBattle + " / " + totalBattles + "（勝ち残り方式）";
+  }
+
+  function setCard(side, st) {
+    const imgBox = document.getElementById(side + "Image");
+    const nameEl = document.getElementById(side + "Name");
+    const metaEl = document.getElementById(side + "Meta");
+    const tagsEl = document.getElementById(side + "Tags");
+
+    imgBox.innerHTML = "";
+    if (st.image) {
+      const img = document.createElement("img");
+      img.src = st.image;
+      img.alt = st.name + "駅の駅名標";
+      imgBox.appendChild(img);
+    } else {
+      imgBox.textContent = st.name + " 駅名標画像";
+    }
+
+    nameEl.textContent = st.name;
+    metaEl.textContent =
+      st.line +
+      " / 1K平均 " + st.avgRent.toFixed(1) + "万円 / 想定 " +
+      st.size.toFixed(1) + "畳 / 徒歩" + st.walk + "分";
+    tagsEl.textContent = "特徴： " + st.tags.join("・");
+  }
+
+  function choose(side) {
+    const challenger = candidateStations[nextIndex];
+
+    if (side === "right") {
+      // 挑戦者を選んだらチャンピオン交代
+      champion = challenger;
+    }
+    // left を選んだ場合はチャンピオン続投
+
+    nextIndex++;
+    renderDuel();
+  }
+
+  function showFinalResult() {
+    document.getElementById("step2").style.display = "none";
+    document.getElementById("step1").style.display = "none";
+    document.getElementById("step3").style.display = "block";
+
+    const box = document.getElementById("resultBox");
+
+    // 「もう少し家賃出したら」候補
     const upgradeCandidates = stations
-      .filter(st => st.avgRent > rentMax && st.avgRent <= rentMax + 1.5)
+      .filter(st => st.avgRent > userRentMax && st.avgRent <= userRentMax + 1.5)
       .sort((a, b) => a.avgRent - b.avgRent);
 
     let upgrade = null;
     if (upgradeCandidates.length > 0) {
-      // タイプが同じものを優先、なければ一番家賃が近いもの
-      upgrade = upgradeCandidates.find(st => st.type === best.type) || upgradeCandidates[0];
+      upgrade = upgradeCandidates.find(st => st.type === champion.type) || upgradeCandidates[0];
     }
-
-    // 一覧表示
-    stationSection.style.display = "block";
-    stationSummary.textContent =
-      "あなたの条件に近い駅が " + matched.length + " 件見つかりました。（スコア順に表示しています）";
-
-    matched.forEach((st, idx) => {
-      const card = document.createElement("div");
-      card.className = "station-card";
-
-      const imgWrapper = document.createElement("div");
-      imgWrapper.className = "station-image";
-
-      // 画像（なければ alt テキストだけ）
-      if (st.image) {
-        const img = document.createElement("img");
-        img.src = st.image;
-        img.alt = st.name + "駅の駅名標";
-        imgWrapper.appendChild(img);
-      } else {
-        imgWrapper.textContent = st.name + " 駅名標画像";
-      }
-
-      const nameEl = document.createElement("div");
-      nameEl.className = "station-name";
-      nameEl.textContent = st.name;
-
-      if (st.id === best.id) {
-        const badge = document.createElement("span");
-        badge.className = "badge-recommend";
-        badge.textContent = "おすすめ";
-        nameEl.appendChild(badge);
-      }
-      if (upgrade && st.id === upgrade.id) {
-        const badgeUp = document.createElement("span");
-        badgeUp.className = "badge-upgrade";
-        badgeUp.textContent = "＋α候補";
-        nameEl.appendChild(badgeUp);
-      }
-
-      const metaEl = document.createElement("div");
-      metaEl.className = "station-meta";
-      metaEl.textContent =
-        st.line +
-        " / 1K平均 " + st.avgRent.toFixed(1) + "万円 / 想定 " +
-        st.size.toFixed(1) + "畳 / 徒歩" + st.walk + "分";
-
-      const tagsEl = document.createElement("div");
-      tagsEl.className = "station-tags";
-      tagsEl.textContent = "特徴： " + st.tags.join("・");
-
-      card.appendChild(imgWrapper);
-      card.appendChild(nameEl);
-      card.appendChild(metaEl);
-      card.appendChild(tagsEl);
-
-      stationList.appendChild(card);
-    });
-
-    // 結果ブロック
-    resultSection.style.display = "block";
 
     let html = "";
     html += "【あなたへのイチオシ】<br>";
-    html += "「" + best.name + "」が、条件との相性が一番良さそうです。<br><br>";
-    html += best.desc + "<br><br>";
-    html += "・想定家賃：1K平均 " + best.avgRent.toFixed(1) + "万円前後<br>";
-    html += "・広さイメージ：" + best.size.toFixed(1) + "畳 / 徒歩" + best.walk + "分くらい<br>";
-    html += "・キーワード：" + best.tags.join("・") + "<br><br>";
+    html += "2択バトルの結果、<strong>「" + champion.name + "」</strong>が<br>";
+    html += "あなたの条件と直感の両方に一番合いそうな駅になりました。<br><br>";
+    html += champion.desc + "<br><br>";
+    html += "・想定家賃：1K平均 " + champion.avgRent.toFixed(1) + "万円前後<br>";
+    html += "・広さイメージ：" + champion.size.toFixed(1) + "畳 / 徒歩" + champion.walk + "分くらい<br>";
+    html += "・キーワード：" + champion.tags.join("・") + "<br><br>";
 
     if (upgrade) {
       html += "【もう少し家賃を出せるなら…】<br>";
-      html += "あとだいたい " + (upgrade.avgRent - rentMax).toFixed(1) + "万円 くらい上乗せできるなら、<br>";
-      html += "「" + upgrade.name + "」も候補に入れてみてください。<br><br>";
+      html += "あとだいたい " + (upgrade.avgRent - userRentMax).toFixed(1) + "万円 くらい上乗せできるなら、<br>";
+      html += "「" + upgrade.name + "」もかなりアリです。<span class=\"badge-upgrade\">＋α候補</span><br><br>";
       html += upgrade.desc + "<br>";
     } else {
       html += "【家賃を抑えつつ探すなら】<br>";
-      html += "同じ条件帯の中では、上の一覧にある駅を見比べて「街の雰囲気」で選ぶのがおすすめです。<br>";
+      html += "今回の条件帯の中では、" + champion.name + " 周辺をベースに、<br>";
+      html += "実際の物件サイトで詳細な条件（築年数・階数など）を絞っていくのがおすすめです。<br>";
     }
 
-    resultBox.innerHTML = html;
+    box.innerHTML = html;
+  }
+
+  function restart() {
+    // 状態リセット
+    champion = null;
+    candidateStations = [];
+    nextIndex = 0;
+    userRentMax = 0;
+
+    document.getElementById("step1").style.display = "block";
+    document.getElementById("step2").style.display = "none";
+    document.getElementById("step3").style.display = "none";
   }
 </script>
 
